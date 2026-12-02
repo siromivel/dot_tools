@@ -1,0 +1,22 @@
+# Packages installed by run_onchange_before_10-packages.sh.tmpl.
+# Editing this file re-runs the install script on the next `chezmoi apply`.
+packages:
+  darwin:
+    brews:
+      - chezmoi
+      - tmux
+      - fzf
+      - zoxide
+      - gh
+      - gitleaks   # pre-commit secret scan (dot-tools + private layer)
+      # vim: macOS ships /usr/bin/vim already; add "vim" here for a newer Homebrew build.
+  linux:
+    # Names valid for apt / dnf / pacman alike.
+    common:
+      - tmux
+      - fzf
+      - zoxide
+      - git
+      - curl
+      - vim
+      - gitleaks   # Debian 13: 8.16 (hook handles the older CLI)

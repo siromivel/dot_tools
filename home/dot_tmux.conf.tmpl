@@ -1,0 +1,86 @@
+# ~/.tmux.conf — managed by chezmoi (dot-tools/home/dot_tmux.conf.tmpl)
+# Edit the source, then `chezmoi apply`. Reload: prefix + r
+
+# Prefix: Ctrl-a instead of Ctrl-b
+unbind C-b
+set -g prefix C-a
+bind C-a send-prefix
+
+# Basics
+set -g mouse on
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+set -g history-limit 50000
+set -sg escape-time 10          # no lag on Esc in vim
+set -g focus-events on
+set -g default-terminal "tmux-256color"
+set -as terminal-features ",*:RGB"        # true color
+set -as terminal-features ",*:clipboard"  # allow OSC 52 to the outer terminal
+
+# Splits/windows open in the current directory (| and -)
+bind | split-window -h -c "#{pane_current_path}"
+bind - split-window -v -c "#{pane_current_path}"
+bind c new-window -c "#{pane_current_path}"
+unbind '"'
+unbind %
+
+# Vim-style pane navigation and resizing
+bind h select-pane -L
+bind j select-pane -D
+bind k select-pane -U
+bind l select-pane -R
+bind -r H resize-pane -L 5
+bind -r J resize-pane -D 5
+bind -r K resize-pane -U 5
+bind -r L resize-pane -R 5
+
+# Vi copy mode. Copies go out via OSC 52, so yanking inside a remote tmux
+# still lands in the local clipboard (Ghostty/iTerm2/kitty/WezTerm; not Terminal.app).
+setw -g mode-keys vi
+set -g set-clipboard on
+bind -T copy-mode-vi v send -X begin-selection
+{{- if eq .chezmoi.os "darwin" }}
+bind -T copy-mode-vi y send -X copy-pipe-and-cancel "pbcopy"
+bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-pipe-and-cancel "pbcopy"
+{{- else }}
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-selection-and-cancel
+{{- end }}
+
+# Reload config
+bind r source-file ~/.tmux.conf \; display "reloaded"
+
+# Agent attention: a bell in any pane (e.g. an agent waiting for input)
+# highlights its window in the status bar.
+set -g monitor-bell on
+set -g bell-action any
+set -g visual-bell off
+setw -g window-status-bell-style "fg=colour203,bold,reverse"
+
+# Nested tmux (local -> ssh -> remote tmux): F12 turns this tmux "off" so every
+# key, including the prefix, goes to the inner session. F12 again turns it back on.
+bind -T root F12 \
+  set prefix None \; \
+  set key-table off \; \
+  set status-style "fg=colour238,bg=default" \; \
+  if -F "#{pane_in_mode}" "send -X cancel" \; \
+  refresh-client -S
+bind -T off F12 \
+  set -u prefix \; \
+  set -u key-table \; \
+  set -u status-style \; \
+  refresh-client -S
+
+# Status bar. Accent colour is per machine role, so nested bars are distinguishable.
+{{- $accent := dict "workstation" "colour75" "runner" "colour114" "gpu" "colour179" "nas" "colour175" }}
+set -g status-position bottom
+set -g status-style "bg=default,fg=colour245"
+set -g status-left-length 40
+set -g status-left "#[fg={{ index $accent .role }}]#S #[fg=colour240]@#h "
+set -g status-right "#{?#{==:#{client_key_table},off},#[fg=colour203]OFF #[default],}%a %H:%M"
+setw -g window-status-current-style "fg={{ index $accent .role }},bold"
+
+# Private and machine-local layers (README "Layers"); local wins. Missing files are fine.
+source-file -q ~/.local/share/dot-tools/private/tmux/*.conf
+source-file -q ~/.config/dot-tools/local/tmux/*.conf

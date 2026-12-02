@@ -1,0 +1,16 @@
+{{- /* Asked once per machine on `chezmoi init`, then remembered in ~/.config/chezmoi/chezmoi.toml.
+       To change an answer later: `chezmoi edit-config`. */ -}}
+{{- $role := promptChoiceOnce . "role" "Machine role" (list "workstation" "runner" "gpu" "nas") -}}
+{{- $private := promptStringOnce . "private_repo" "Private layer git URL (blank for none)" "" -}}
+
+# Where this machine's dot-tools checkout lives.
+sourceDir = {{ .chezmoi.workingTree | quote }}
+
+[data]
+  # workstation: main laptop (everything)
+  # runner:      agent runner / desk workstation (tmux, harnesses, worktrees, containers)
+  # gpu:         vLLM host (shell + tmux, harnesses optional)
+  # nas:         TrueNAS (dotfiles in $HOME only, never installs packages)
+  role = {{ $role | quote }}
+  # Optional private repo cloned to ~/.local/share/dot-tools/private (see README "Layers").
+  private_repo = {{ $private | quote }}

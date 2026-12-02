@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Installs base CLI tools. Re-runs whenever this rendered script changes
+# (i.e. when .chezmoidata/packages.yaml changes).
+set -euo pipefail
+
+{{ if eq .role "nas" -}}
+echo "[packages] role=nas: skipping package installs (TrueNAS manages its own rootfs)"
+exit 0
+
+{{ else if eq .chezmoi.os "darwin" -}}
+if ! command -v brew >/dev/null; then
+  echo "[packages] Homebrew not found; install it from https://brew.sh first" >&2
+  exit 1
+fi
+brew bundle --no-upgrade --file=/dev/stdin <<'EOF'
+{{ range .packages.darwin.brews -}}
+brew {{ . | quote }}
+{{ end -}}
+EOF
+
+{{ else if eq .chezmoi.os "linux" -}}
+pkgs=({{ range .packages.linux.common }}{{ . | quote }} {{ end }})
+missing=()
+for p in "${pkgs[@]}"; do command -v "$p" >/dev/null || missing+=("$p"); done
+# Debian/Ubuntu may answer `vim` with vim.tiny (no syntax highlighting, etc.); want the full one.
+if command -v vim >/dev/null && readlink -f "$(command -v vim)" | grep -q 'vim\.tiny$'; then
+  missing+=("vim")
+fi
+if [ ${#missing[@]} -eq 0 ]; then
+  echo "[packages] all present"
+  exit 0
+fi
+echo "[packages] installing: ${missing[*]}"
+if command -v apt-get >/dev/null; then
+  sudo apt-get update -qq && sudo apt-get install -y "${missing[@]}"
+elif command -v dnf >/dev/null; then
+  sudo dnf install -y "${missing[@]}"
+elif command -v pacman >/dev/null; then
+  sudo pacman -S --needed --noconfirm "${missing[@]}"
+else
+  echo "[packages] no supported package manager; install manually: ${missing[*]}" >&2
+fi
+{{ end -}}

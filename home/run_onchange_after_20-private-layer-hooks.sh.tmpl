@@ -1,0 +1,11 @@
+{{- if and (hasKey . "private_repo") .private_repo -}}
+#!/bin/sh
+# Gives the private layer repo the same secret-scanning pre-commit hook as dot-tools.
+# private_repo: {{ .private_repo }}
+set -eu
+dir={{ joinPath .chezmoi.destDir ".local/share/dot-tools/private" | quote }}
+if [ -d "$dir/.git" ]; then
+  git -C "$dir" config core.hooksPath {{ joinPath .chezmoi.workingTree ".githooks" | quote }}
+  echo "[private-layer] secret-scan hook enabled for $dir"
+fi
+{{- end }}

@@ -1,2 +1,110 @@
 # dot-tools
-easily manage local env(s) across various compute resources with a focus on parallelized agentic workflows
+
+Easily manage local env(s) across various compute resources with a focus on parallelized agentic workflows.
+
+Dotfiles, configs and scripts for my machines, managed with [chezmoi](https://chezmoi.io).
+Background: [`dot-tools-spec-v0.md`](dot-tools-spec-v0.md).
+
+This repo is designed to be **public**. Anything proprietary or secret lives in the
+private or local layer (below), which this repo knows how to load but never contains.
+
+## Machines and roles
+
+Each machine picks a role once on `install.sh`; templates and package installs key off it.
+
+| Role          | Machines                    | Gets                                              |
+|---------------|-----------------------------|---------------------------------------------------|
+| `workstation` | MacBook                     | everything                                        |
+| `runner`      | 2× i7 NUC                   | tmux, harnesses, worktrees, agent containers      |
+| `gpu`         | Debian tower (3090 Ti/vLLM) | shell, tmux, harnesses optional                   |
+| `nas`         | TrueNAS                     | `$HOME` dotfiles only, never installs packages    |
+
+## Usage
+
+```sh
+./install.sh            # first time on a machine (asks for role + optional private repo)
+chezmoi diff            # preview what would change in $HOME
+chezmoi apply           # apply after editing files under home/
+chezmoi edit-config     # change this machine's answers (role, private_repo)
+```
+
+## Layers
+
+| Layer       | Location                            | In git?                              | For                                         |
+|-------------|-------------------------------------|--------------------------------------|---------------------------------------------|
+| **public**  | this repo                           | yes, public                          | generic configs, scripts, extension hooks   |
+| **private** | `~/.local/share/dot-tools/private`  | optional *private* repo of your own  | proprietary/personal config shared across your machines |
+| **local**   | `~/.config/dot-tools/local`         | never                                | this machine only, incl. `secrets.env`      |
+
+Configs managed here load the private then local layer if present (local wins):
+
+```
+<layer>/
+  tmux/*.conf       sourced at the end of ~/.tmux.conf
+```
+
+More hooks (zsh, git, ssh, bin, harness configs) are added as those configs land.
+The private repo is cloned by chezmoi when `private_repo` is set and gets the same
+secret-scan hook as this repo.
+
+## Secrets
+
+Secrets are fetched **on demand** rather than exported into every shell, so agents
+started from a shell don't inherit them by default.
+
+```sh
+secret get OPENAI_API_KEY                   # print one value
+secret run HF_TOKEN -- huggingface-cli ...   # run one command with only that secret
+secret list                                 # names only
+secret where HF_TOKEN                       # which backend answered
+```
+
+Lookup order, first match wins:
+
+1. **Vaultwarden / Bitwarden via [`rbw`](https://github.com/doy/rbw)**, if installed and
+   configured (`rbw config set base_url https://<vaultwarden>`, `rbw config set email ...`,
+   `rbw login`). On macOS `brew install rbw`; Debian doesn't package it, so use
+   `cargo install --locked rbw` or a release binary. Store each secret as a login item named `NAME` (password field) in a
+   folder called `dot-tools`.
+2. **`~/.config/dot-tools/local/secrets.env`**: `NAME=value` lines, mode 0600, never
+   committed, excluded from Time Machine on macOS. Exclude this path from any other
+   backup/sync of home directories (e.g. rsync to the NAS).
+
+Neither is required; machines can move to the vault one at a time.
+
+**Guards against committing secrets** (this repo and the private layer):
+- `.githooks/pre-commit` runs `gitleaks` on staged changes and refuses to commit if
+  gitleaks is missing. `install.sh` enables it (`core.hooksPath`).
+- `.github/workflows/secret-scan.yml` rescans full history on every push/PR, as a
+  backstop for `--no-verify` or machines without the hook.
+- `.gitignore` excludes `*.local`, `.env*`, `secrets.env`, keys and certs.
+- On GitHub, also enable *Secret scanning → Push protection* in the repo settings.
+
+## Layout
+
+```
+.chezmoiroot                 # tells chezmoi the managed tree lives in home/
+.githooks/pre-commit         # gitleaks secret scan
+.github/workflows/           # CI secret scan
+install.sh                   # bootstrap (installs chezmoi without root if needed)
+home/
+  .chezmoi.toml.tmpl         # per-machine prompts: role, private_repo
+  .chezmoiexternal.toml.tmpl # clones the private layer when configured
+  .chezmoidata/packages.yaml # base CLI packages per OS
+  run_*                      # package install, private-layer hook, backup exclusion
+  dot_tmux.conf.tmpl         # -> ~/.tmux.conf
+  dot_local/bin/             # -> ~/.local/bin (secret)
+  dot_config/dot-tools/      # -> ~/.config/dot-tools (local layer skeleton)
+```
+
+## tmux cheatsheet
+
+- Prefix `C-a`. Splits: `|` `-`. Panes: `h j k l` (resize with capitals). Reload: `r`.
+- **F12** turns the outer tmux off so keys reach a nested (ssh) tmux; status shows `OFF`.
+- Status accent colour = machine role (blue workstation, green runner, yellow gpu, pink nas).
+- A bell in a pane (agent waiting) highlights its window red.
+- Copy (`v`, `y`) uses OSC 52, so copies from remote sessions reach the Mac clipboard.
+
+## License
+
+[Apache-2.0](LICENSE)

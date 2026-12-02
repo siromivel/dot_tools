@@ -1,0 +1,18 @@
+#!/bin/sh
+# Blocks commits that contain secrets. install.sh points this repo (and the
+# private layer repo, if any) at this hook via `git config core.hooksPath`.
+set -eu
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, refusing to commit unscanned changes." >&2
+  echo "  macOS: brew install gitleaks" >&2
+  echo "  Linux: https://github.com/gitleaks/gitleaks#installing (or: mise use -g gitleaks)" >&2
+  exit 1
+fi
+
+# gitleaks >= 8.19 has `gitleaks git`; older builds (Debian 13 ships 8.16) use `protect`.
+if gitleaks git --help >/dev/null 2>&1; then
+  exec gitleaks git --pre-commit --staged --redact --no-banner --verbose --log-level warn .
+else
+  exec gitleaks protect --staged --redact --no-banner --verbose --log-level warn
+fi
