@@ -8,7 +8,7 @@ packages:
       - fzf
       - zoxide
       - gh
-      - gitleaks   # pre-commit secret scan (dot-tools + private layer)
+      - gitleaks   # pre-commit secret scan (dot_tools + private layer)
       # vim: macOS ships /usr/bin/vim already; add "vim" here for a newer Homebrew build.
   linux:
     # Names valid for apt / dnf / pacman alike.

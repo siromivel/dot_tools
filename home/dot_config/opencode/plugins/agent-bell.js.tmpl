@@ -1,4 +1,4 @@
-// Managed by dot-tools: bell the tmux pane when OpenCode goes idle or asks for permission.
+// Managed by dot_tools: bell the tmux pane when OpenCode goes idle or asks for permission.
 import { execFile } from "node:child_process";
 
 const BELL = {{ joinPath .chezmoi.homeDir ".local/bin/agent-bell" | toJson }};

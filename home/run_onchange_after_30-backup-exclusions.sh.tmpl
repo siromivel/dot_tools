@@ -1,5 +1,5 @@
 {{- if eq .chezmoi.os "darwin" -}}
 #!/bin/sh
 # Keep the local layer (secrets.env etc.) out of Time Machine backups.
-tmutil addexclusion {{ joinPath .chezmoi.destDir ".config/dot-tools/local" | quote }} 2>/dev/null || true
+tmutil addexclusion {{ joinPath .chezmoi.destDir ".config/dot_tools/local" | quote }} 2>/dev/null || true
 {{- end }}

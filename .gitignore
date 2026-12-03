@@ -33,7 +33,7 @@ go.work.sum
 # .idea/
 # .vscode/
 
-# --- dot-tools ---
+# --- dot_tools ---
 # Machine-local and secret material never belongs in this repo, even by accident.
 # (The private/local layers live outside the repo entirely; see README "Layers".)
 *.local

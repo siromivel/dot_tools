@@ -1,9 +1,9 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- /* Merges dot-tools entries into ~/.claude/settings.json, keeping everything else.
+{{- /* Merges dot_tools entries into ~/.claude/settings.json, keeping everything else.
        Idempotent: lists are de-duplicated, so re-applying adds nothing. */ -}}
 {{- $s := dict -}}
 {{- if trim .chezmoi.stdin -}}{{- $s = fromJson .chezmoi.stdin -}}{{- end -}}
-{{- $local := "~/.config/dot-tools/local" -}}
+{{- $local := "~/.config/dot_tools/local" -}}
 {{- $bell := dict "hooks" (list (dict "type" "command" "command" (joinPath .chezmoi.homeDir ".local/bin/agent-bell"))) -}}
 
 {{- /* Permissions: agents must ask before using `secret`, and can't read/edit the local layer. */ -}}

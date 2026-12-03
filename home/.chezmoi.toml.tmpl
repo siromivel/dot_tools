@@ -3,7 +3,7 @@
 {{- $role := promptChoiceOnce . "role" "Machine role" (list "workstation" "runner" "gpu" "nas") -}}
 {{- $private := promptStringOnce . "private_repo" "Private layer git URL (blank for none)" "" -}}
 
-# Where this machine's dot-tools checkout lives.
+# Where this machine's dot_tools checkout lives.
 sourceDir = {{ .chezmoi.workingTree | quote }}
 
 [data]
@@ -12,5 +12,5 @@ sourceDir = {{ .chezmoi.workingTree | quote }}
   # gpu:         vLLM host (shell + tmux, harnesses optional)
   # nas:         TrueNAS (dotfiles in $HOME only, never installs packages)
   role = {{ $role | quote }}
-  # Optional private repo cloned to ~/.local/share/dot-tools/private (see README "Layers").
+  # Optional private repo cloned to ~/.local/share/dot_tools/private (see README "Layers").
   private_repo = {{ $private | quote }}

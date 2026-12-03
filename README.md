@@ -1,9 +1,9 @@
-# dot-tools
+# dot_tools
 
 Easily manage local env(s) across various compute resources with a focus on parallelized agentic workflows.
 
 Dotfiles, configs and scripts for my machines, managed with [chezmoi](https://chezmoi.io).
-Background: [`dot-tools-spec-v0.md`](dot-tools-spec-v0.md).
+Background: [`dot_tools-spec-v0.md`](dot_tools-spec-v0.md).
 
 This repo is designed to be **public**. Anything proprietary or secret lives in the
 private or local layer (below), which this repo knows how to load but never contains.
@@ -33,8 +33,8 @@ chezmoi edit-config     # change this machine's answers (role, private_repo)
 | Layer       | Location                            | In git?                              | For                                         |
 |-------------|-------------------------------------|--------------------------------------|---------------------------------------------|
 | **public**  | this repo                           | yes, public                          | generic configs, scripts, extension hooks   |
-| **private** | `~/.local/share/dot-tools/private`  | optional *private* repo of your own  | proprietary/personal config shared across your machines |
-| **local**   | `~/.config/dot-tools/local`         | never                                | this machine only, incl. `secrets.env`      |
+| **private** | `~/.local/share/dot_tools/private`  | optional *private* repo of your own  | proprietary/personal config shared across your machines |
+| **local**   | `~/.config/dot_tools/local`         | never                                | this machine only, incl. `secrets.env`      |
 
 Configs managed here load the private then local layer if present (local wins):
 
@@ -67,8 +67,8 @@ Lookup order, first match wins:
    configured (`rbw config set base_url https://<vaultwarden>`, `rbw config set email ...`,
    `rbw login`). On macOS `brew install rbw`; Debian doesn't package it, so use
    `cargo install --locked rbw` or a release binary. Store each secret as a login item named `NAME` (password field) in a
-   folder called `dot-tools`.
-2. **`~/.config/dot-tools/local/secrets.env`**: `NAME=value` lines, mode 0600, never
+   folder called `dot_tools`.
+2. **`~/.config/dot_tools/local/secrets.env`**: `NAME=value` lines, mode 0600, never
    committed, excluded from Time Machine on macOS. Exclude this path from any other
    backup/sync of home directories (e.g. rsync to a NAS).
 
@@ -98,7 +98,7 @@ home/
   .chezmoitemplates/AGENTS.md # shared global agent instructions (+ private/local layers)
   dot_tmux.conf.tmpl         # -> ~/.tmux.conf
   dot_local/bin/             # -> ~/.local/bin: secret, dev, wt, agent-bell
-  dot_config/dot-tools/      # -> ~/.config/dot-tools (local layer skeleton)
+  dot_config/literal_dot_tools/ # -> ~/.config/dot_tools (local layer skeleton)
   dot_config/opencode/       # -> ~/.config/opencode: AGENTS.md, permissions, bell plugin
   dot_pi/agent/              # -> ~/.pi/agent: AGENTS.md, bell extension
   private_dot_claude/        # -> ~/.claude: CLAUDE.md, settings.json merge (permissions, sandbox, bell hooks)

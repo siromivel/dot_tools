@@ -1,4 +1,4 @@
-# ~/.tmux.conf — managed by chezmoi (dot-tools/home/dot_tmux.conf.tmpl)
+# ~/.tmux.conf — managed by chezmoi (dot_tools/home/dot_tmux.conf.tmpl)
 # Edit the source, then `chezmoi apply`. Reload: prefix + r
 
 # Prefix: Ctrl-a instead of Ctrl-b
@@ -86,5 +86,5 @@ set -g status-right "#{?#{==:#{client_key_table},off},#[fg=colour203]OFF #[defau
 setw -g window-status-current-style "fg={{ index $accent .role }},bold"
 
 # Private and machine-local layers (README "Layers"); local wins. Missing files are fine.
-source-file -q ~/.local/share/dot-tools/private/tmux/*.conf
-source-file -q ~/.config/dot-tools/local/tmux/*.conf
+source-file -q ~/.local/share/dot_tools/private/tmux/*.conf
+source-file -q ~/.config/dot_tools/local/tmux/*.conf

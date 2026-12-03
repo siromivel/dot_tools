@@ -10,7 +10,7 @@
 # New project sessions get two windows: "agent" (harness running) and "shell".
 # Projects are the directories directly under $DOT_TOOLS_PROJECT_DIRS
 # (colon-separated, default ~/Code), plus zoxide's list when available.
-# Hosts come from ~/.ssh/config, its config.d/, and the dot-tools private/local layers.
+# Hosts come from ~/.ssh/config, its config.d/, and the dot_tools private/local layers.
 set -euo pipefail
 
 AGENT="${DOT_TOOLS_AGENT:-claude}"
@@ -89,7 +89,7 @@ list_projects() {
 list_hosts() {
   local files=() f
   for f in "$HOME/.ssh/config" "$HOME"/.ssh/config.d/* \
-    "$HOME"/.local/share/dot-tools/private/ssh/*.conf "$HOME"/.config/dot-tools/local/ssh/*.conf; do
+    "$HOME"/.local/share/dot_tools/private/ssh/*.conf "$HOME"/.config/dot_tools/local/ssh/*.conf; do
     [ -f "$f" ] && files+=("$f")
   done
   [ ${#files[@]} -gt 0 ] || return 0

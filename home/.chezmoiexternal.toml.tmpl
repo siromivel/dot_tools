@@ -1,10 +1,10 @@
 {{- /* Private layer: an optional private git repo with the same layout as the
        local layer (tmux/, zsh/, ...). Only cloned when private_repo is set. */ -}}
 {{- if and (hasKey . "private_repo") .private_repo }}
-[".local/share/dot-tools/private"]
+[".local/share/dot_tools/private"]
     type = "git-repo"
     url = {{ .private_repo | quote }}
     refreshPeriod = "168h"
-    [".local/share/dot-tools/private".pull]
+    [".local/share/dot_tools/private".pull]
         args = ["--ff-only"]
 {{- end }}

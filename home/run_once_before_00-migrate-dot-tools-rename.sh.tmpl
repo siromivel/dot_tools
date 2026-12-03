@@ -1,0 +1,20 @@
+#!/bin/sh
+# One-time move of this machine's layers from the old "dot-tools" paths to "dot_tools".
+# Runs before chezmoi writes anything, so on an already set-up machine the new paths
+# don't exist yet. Never overwrites: if both exist, it warns and leaves both alone.
+set -eu
+
+move() {
+  old="$1" new="$2"
+  [ -e "$old" ] || return 0
+  if [ -e "$new" ]; then
+    echo "dot_tools: both $old and $new exist; merge them by hand" >&2
+    return 0
+  fi
+  mkdir -p "$(dirname "$new")"
+  mv "$old" "$new"
+  echo "dot_tools: moved $old -> $new"
+}
+
+move {{ joinPath .chezmoi.destDir ".config/dot-tools" | quote }} {{ joinPath .chezmoi.destDir ".config/dot_tools" | quote }}
+move {{ joinPath .chezmoi.destDir ".local/share/dot-tools" | quote }} {{ joinPath .chezmoi.destDir ".local/share/dot_tools" | quote }}

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Bootstrap a machine from this repo.
 #   Local checkout:  ./install.sh
-#   Fresh machine:   git clone <repo> ~/Code/dot-tools && ~/Code/dot-tools/install.sh
+#   Fresh machine:   git clone <repo> ~/Code/dot_tools && ~/Code/dot_tools/install.sh
 # Installs chezmoi to ~/.local/bin if missing (no root needed, works on TrueNAS),
 # asks once for this machine's role and optional private-layer repo, then applies.
 set -eu
