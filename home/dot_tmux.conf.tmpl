@@ -17,6 +17,10 @@ set -g focus-events on
 set -g default-terminal "tmux-256color"
 set -as terminal-features ",*:RGB"        # true color
 set -as terminal-features ",*:clipboard"  # allow OSC 52 to the outer terminal
+# Pass Shift+Enter etc. through to agents. -q: skip silently on tmux too old for
+# these options (extended-keys needs 3.2, extended-keys-format 3.5).
+set -gq extended-keys on
+set -gq extended-keys-format csi-u
 
 # Splits/windows open in the current directory (| and -)
 bind | split-window -h -c "#{pane_current_path}"
