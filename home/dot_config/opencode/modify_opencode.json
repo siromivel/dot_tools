@@ -1,0 +1,12 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Merges dot-tools permission rules into ~/.config/opencode/opencode.json, keeping
+       everything else (providers, plugins, model). Idempotent. */ -}}
+{{- $s := dict "$schema" "https://opencode.ai/config.json" -}}
+{{- if trim .chezmoi.stdin -}}{{- $s = fromJson .chezmoi.stdin -}}{{- end -}}
+{{- $local := joinPath .chezmoi.homeDir ".config/dot-tools/local" -}}
+{{- $rules := list
+      (dict "action" "bash" "resource" "secret *" "effect" "ask")
+      (dict "action" "read" "resource" (printf "%s/**" $local) "effect" "deny")
+      (dict "action" "edit" "resource" (printf "%s/**" $local) "effect" "deny") -}}
+{{- $_ := set $s "permissions" (concat (get $s "permissions" | default list) $rules | uniq) -}}
+{{- toPrettyJson "  " $s }}

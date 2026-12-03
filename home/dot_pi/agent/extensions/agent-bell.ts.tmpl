@@ -1,0 +1,11 @@
+// Managed by dot-tools: bell the tmux pane when Pi has finished (agent_settled) or
+// is prompting the user (ui_prompt_start).
+import { execFile } from "node:child_process";
+
+const BELL = {{ joinPath .chezmoi.homeDir ".local/bin/agent-bell" | toJson }};
+const bell = () => execFile(BELL, () => {});
+
+export default function (pi: any) {
+  pi.on("agent_settled", async () => bell());
+  pi.on("ui_prompt_start", async () => bell());
+}

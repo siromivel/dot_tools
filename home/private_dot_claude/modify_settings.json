@@ -1,0 +1,29 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Merges dot-tools entries into ~/.claude/settings.json, keeping everything else.
+       Idempotent: lists are de-duplicated, so re-applying adds nothing. */ -}}
+{{- $s := dict -}}
+{{- if trim .chezmoi.stdin -}}{{- $s = fromJson .chezmoi.stdin -}}{{- end -}}
+{{- $local := "~/.config/dot-tools/local" -}}
+{{- $bell := dict "hooks" (list (dict "type" "command" "command" (joinPath .chezmoi.homeDir ".local/bin/agent-bell"))) -}}
+
+{{- /* Permissions: agents must ask before using `secret`, and can't read/edit the local layer. */ -}}
+{{- $perms := get $s "permissions" | default dict -}}
+{{- $_ := set $perms "ask" (concat (get $perms "ask" | default list) (list "Bash(secret *)" "Bash(~/.local/bin/secret *)") | uniq) -}}
+{{- $_ := set $perms "deny" (concat (get $perms "deny" | default list) (list (printf "Read(%s/**)" $local) (printf "Edit(%s/**)" $local)) | uniq) -}}
+{{- $_ := set $s "permissions" $perms -}}
+
+{{- /* Sandbox: OS-level read block on the local layer for sandboxed commands. */ -}}
+{{- $sandbox := get $s "sandbox" | default dict -}}
+{{- $fs := get $sandbox "filesystem" | default dict -}}
+{{- $_ := set $fs "denyRead" (concat (get $fs "denyRead" | default list) (list $local) | uniq) -}}
+{{- $_ := set $sandbox "filesystem" $fs -}}
+{{- $_ := set $s "sandbox" $sandbox -}}
+
+{{- /* Hooks: bell the tmux pane when Claude finishes a turn or needs attention. */ -}}
+{{- $hooks := get $s "hooks" | default dict -}}
+{{- range $event := list "Stop" "Notification" -}}
+{{- $_ := set $hooks $event (concat (get $hooks $event | default list) (list $bell) | uniq) -}}
+{{- end -}}
+{{- $_ := set $s "hooks" $hooks -}}
+
+{{- toPrettyJson "  " $s }}

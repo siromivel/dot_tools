@@ -1,0 +1,10 @@
+#!/bin/sh
+# agent-bell: ring the bell in the tmux pane this agent runs in, so tmux flags
+# the window (monitor-bell). Called by harness hooks when an agent finishes a
+# turn or needs input. Harness hooks often have no controlling terminal, so the
+# bell is written to the pane's tty via tmux instead of /dev/tty.
+# Always exits 0 and prints nothing, so it can never block or confuse a harness.
+[ -n "${TMUX:-}" ] && [ -n "${TMUX_PANE:-}" ] || exit 0
+tty="$(tmux display-message -p -t "$TMUX_PANE" '#{pane_tty}' 2>/dev/null)" || exit 0
+[ -n "$tty" ] && [ -w "$tty" ] && printf '\a' >"$tty" 2>/dev/null
+exit 0

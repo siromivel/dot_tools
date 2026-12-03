@@ -1,0 +1,19 @@
+{{- /* Harness configs only where they make sense / the harness is installed. */ -}}
+{{ if eq .role "nas" }}
+.claude
+.config/opencode
+.pi
+.codex
+{{ end }}
+{{- if not (lookPath "claude") }}
+.claude
+{{- end }}
+{{- if not (lookPath "opencode") }}
+.config/opencode
+{{- end }}
+{{- if not (lookPath "pi") }}
+.pi
+{{- end }}
+{{- if not (lookPath "codex") }}
+.codex
+{{- end }}
