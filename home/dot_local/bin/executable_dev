@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# dev: pick a project, tmux session or ssh host and attach to its tmux session.
+#
+#   dev                     fzf picker: sessions, projects, ssh hosts
+#   dev <project|path>      open/attach the project's session
+#   dev @<host>             session that ssh's into <host>'s own tmux ("main")
+#   dev -a <agent> ...      agent for a new project session (default: $DOT_TOOLS_AGENT or claude)
+#   dev -n ...              new project session without starting an agent
+#
+# New project sessions get two windows: "agent" (harness running) and "shell".
+# Projects are the directories directly under $DOT_TOOLS_PROJECT_DIRS
+# (colon-separated, default ~/Code), plus zoxide's list when available.
+# Hosts come from ~/.ssh/config, its config.d/, and the dot-tools private/local layers.
+set -euo pipefail
+
+AGENT="${DOT_TOOLS_AGENT:-claude}"
+START_AGENT=1
+PROJECT_DIRS="${DOT_TOOLS_PROJECT_DIRS:-$HOME/Code}"
+REMOTE_SESSION="${DOT_TOOLS_REMOTE_SESSION:-main}"
+
+die() { echo "dev: $*" >&2; exit 1; }
+usage() { sed -n '2,14s/^# \{0,1\}//p' "$0"; }
+
+command -v tmux >/dev/null || die "tmux is not installed"
+
+while getopts "a:nh" opt; do
+  case "$opt" in
+    a) AGENT="$OPTARG" ;;
+    n) START_AGENT=0 ;;
+    h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+# tmux session names can't contain '.' or ':'.
+session_name() { basename "$1" | tr '.:' '__'; }
+
+has_session() { tmux has-session -t "=$1" 2>/dev/null; }
+
+attach() {
+  if [ -n "${TMUX:-}" ]; then tmux switch-client -t "=$1"; else exec tmux attach-session -t "=$1"; fi
+}
+
+# Agent is a command line: "claude", "pi", "opencode", "codex", "claude --model x", ...
+agent_cmd() { echo "$1"; }
+
+open_project() {
+  local dir name
+  dir="$(cd "$1" && pwd)"
+  name="$(session_name "$dir")"
+  if ! has_session "$name"; then
+    tmux new-session -d -s "$name" -c "$dir" -n agent
+    if [ "$START_AGENT" = 1 ]; then
+      local cmd
+      cmd="$(agent_cmd "$AGENT")"
+      if command -v "${cmd%% *}" >/dev/null; then
+        tmux send-keys -t "=$name:agent" "$cmd" Enter
+      else
+        tmux send-keys -t "=$name:agent" "# '${cmd%% *}' not found on this machine" Enter
+      fi
+    fi
+    tmux new-window -d -t "=$name:" -n shell -c "$dir"
+  fi
+  attach "$name"
+}
+
+open_host() {
+  local host="$1" name="@$1"
+  name="$(echo "$name" | tr '.:' '__')"
+  if ! has_session "$name"; then
+    # Remote tmux keeps agents alive across disconnects; fall back to a login shell
+    # if the host has no tmux.
+    tmux new-session -d -s "$name" -n "$host" \
+      "ssh -t '$host' 'tmux new-session -A -s $REMOTE_SESSION 2>/dev/null || exec \$SHELL -l'"
+  fi
+  attach "$name"
+}
+
+list_projects() {
+  local IFS=: root d
+  for root in $PROJECT_DIRS; do
+    [ -d "$root" ] || continue
+    for d in "$root"/*/; do [ -d "$d" ] && echo "${d%/}"; done
+  done
+  if command -v zoxide >/dev/null; then zoxide query -l 2>/dev/null | head -200 || true; fi
+}
+
+list_hosts() {
+  local files=() f
+  for f in "$HOME/.ssh/config" "$HOME"/.ssh/config.d/* \
+    "$HOME"/.local/share/dot-tools/private/ssh/*.conf "$HOME"/.config/dot-tools/local/ssh/*.conf; do
+    [ -f "$f" ] && files+=("$f")
+  done
+  [ ${#files[@]} -gt 0 ] || return 0
+  awk 'tolower($1) == "host" { for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) print $i }' "${files[@]}" | sort -u
+}
+
+pick() {
+  command -v fzf >/dev/null || die "fzf not installed; pass a project path or @host instead"
+  {
+    tmux list-sessions -F '#{session_name}' 2>/dev/null | sed 's/^/session  /' || true
+    list_projects | awk '!seen[$0]++' | sed "s|^$HOME|~|; s/^/project  /"
+    list_hosts | sed 's/^/ssh      /'
+  } | fzf --prompt 'dev> ' --height 60% --reverse --no-sort --tiebreak=index || true
+}
+
+target="${1:-}"
+if [ -z "$target" ]; then
+  choice="$(pick)"
+  [ -n "$choice" ] || exit 0
+  kind="${choice%%  *}"
+  value="$(echo "${choice#*  }" | sed 's/^ *//')"
+  case "$kind" in
+    session) attach "$value" ;;
+    project) open_project "${value/#\~/$HOME}" ;;
+    ssh) open_host "$value" ;;
+  esac
+  exit 0
+fi
+
+case "$target" in
+  @*) open_host "${target#@}" ;;
+  *)
+    if [ -d "$target" ]; then
+      open_project "$target"
+    elif has_session "$target"; then
+      attach "$target"
+    else
+      IFS=: read -r -a roots <<<"$PROJECT_DIRS"
+      for root in "${roots[@]}"; do
+        if [ -d "$root/$target" ]; then open_project "$root/$target"; exit 0; fi
+      done
+      die "no session, directory or project named '$target'"
+    fi
+    ;;
+esac

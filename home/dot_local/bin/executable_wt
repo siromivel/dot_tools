@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# wt: one git worktree + tmux window per parallel agent task.
+#
+#   wt <branch> [-b BASE] [-a AGENT | -n]   create (or reuse) worktree, open window, start agent
+#   wt go [branch] [-a AGENT]               focus the branch's window (opens one if missing)
+#   wt ls                                   list worktrees (* = has a tmux window)
+#   wt rm [branch] [-f] [-d]                remove worktree + its windows
+#                                           (-f: even if dirty, -d: also delete the branch)
+#
+# Worktrees live next to the repo: <repo>/../<repo>.wt/<branch>, so tools and agents
+# searching the main checkout don't trip over them. New branches start from BASE
+# (default: current HEAD); existing local or origin branches are reused.
+# Gitignored files listed in <repo>/.worktreeinclude (one path or glob per line,
+# e.g. .env) are copied into new worktrees.
+# Agent: -a NAME, else $DOT_TOOLS_AGENT, else claude. Without fzf, pass branch names.
+set -euo pipefail
+
+AGENT="${DOT_TOOLS_AGENT:-claude}"
+
+die() { echo "wt: $*" >&2; exit 1; }
+usage() { sed -n '2,16s/^# \{0,1\}//p' "$0"; }
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+
+# Main worktree = first entry of `git worktree list`.
+MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+REPO="$(basename "$MAIN")"
+WT_ROOT="$(dirname "$MAIN")/$REPO.wt"
+
+slug() { echo "$1" | tr '/:' '--'; }
+
+# "path<TAB>branch" for every worktree except the main one.
+worktrees() {
+  git worktree list --porcelain | awk -v main="$MAIN" '
+    /^worktree / { p = substr($0, 10) }
+    /^branch /   { b = substr($0, 8); sub("^refs/heads/", "", b); if (p != main) print p "\t" b }
+    /^detached/  { if (p != main) print p "\t(detached)" }'
+}
+
+path_for() { worktrees | awk -F'\t' -v b="$1" '$2 == b { print $1; exit }'; }
+
+# tmux windows tagged with this worktree path ("session:index" per line).
+windows_for() {
+  [ -n "$(command -v tmux)" ] || return 0
+  tmux list-windows -a -F '#{session_name}:#{window_index}	#{@wt_path}' 2>/dev/null |
+    awk -F'\t' -v p="$1" '$2 == p { print $1 }' || true
+}
+
+pick_branch() {
+  command -v fzf >/dev/null || die "fzf not installed; pass a branch name"
+  worktrees | cut -f2 | fzf --prompt "wt $1> " --height 40% --reverse || true
+}
+
+copy_includes() {
+  local dest="$1" pat f
+  [ -f "$MAIN/.worktreeinclude" ] || return 0
+  (
+    cd "$MAIN"
+    shopt -s nullglob dotglob
+    while IFS= read -r pat || [ -n "$pat" ]; do
+      case "$pat" in '' | '#'*) continue ;; esac
+      for f in $pat; do
+        [ -e "$f" ] && [ ! -e "$dest/$f" ] || continue
+        mkdir -p "$dest/$(dirname "$f")"
+        cp -Rp "$f" "$dest/$f"
+        echo "wt: copied $f"
+      done
+    done <.worktreeinclude
+  )
+}
+
+# Open a tmux window for worktree $1 named $2; start agent $3 if non-empty.
+open_window() {
+  local path="$1" name="$2" agent="$3" target session
+  if [ -n "${TMUX:-}" ]; then
+    target="$(tmux new-window -P -F '#{session_name}:#{window_index}' -n "$name" -c "$path")"
+  else
+    session="$(echo "$REPO" | tr '.:' '__')"
+    if tmux has-session -t "=$session" 2>/dev/null; then
+      target="$(tmux new-window -d -P -F '#{session_name}:#{window_index}' -t "=$session:" -n "$name" -c "$path")"
+    else
+      tmux new-session -d -s "$session" -c "$path" -n "$name"
+      target="$session:$(tmux display-message -p -t "=$session:" '#{window_index}')"
+    fi
+  fi
+  tmux set-option -w -t "$target" @wt_path "$path"
+  if [ -n "$agent" ]; then
+    if command -v "${agent%% *}" >/dev/null; then
+      tmux send-keys -t "$target" "$agent" Enter
+    else
+      tmux send-keys -t "$target" "# '${agent%% *}' not found on this machine" Enter
+    fi
+  fi
+  if [ -z "${TMUX:-}" ]; then
+    tmux select-window -t "$target"
+    exec tmux attach-session -t "${target%%:*}"
+  fi
+}
+
+focus() {
+  local w="$1"
+  if [ -n "${TMUX:-}" ]; then
+    tmux switch-client -t "${w%%:*}" \; select-window -t "$w"
+  else
+    tmux select-window -t "$w"
+    exec tmux attach-session -t "${w%%:*}"
+  fi
+}
+
+cmd_new() {
+  local branch="" base="HEAD" agent="$AGENT" OPTIND=1 opt
+  branch="${1:-}"
+  [ -n "$branch" ] && [ "${branch#-}" = "$branch" ] || die "usage: wt <branch> [-b BASE] [-a AGENT | -n]"
+  shift
+  while getopts "b:a:n" opt; do
+    case "$opt" in
+      b) base="$OPTARG" ;;
+      a) agent="$OPTARG" ;;
+      n) agent="" ;;
+      *) exit 2 ;;
+    esac
+  done
+  git check-ref-format --branch "$branch" >/dev/null 2>&1 || die "invalid branch name '$branch'"
+
+  local path
+  path="$(path_for "$branch")"
+  if [ -z "$path" ]; then
+    path="$WT_ROOT/$(slug "$branch")"
+    [ ! -e "$path" ] || die "$path already exists but isn't a worktree for '$branch'"
+    mkdir -p "$WT_ROOT"
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+      git worktree add "$path" "$branch"
+    elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+      git worktree add --track -b "$branch" "$path" "origin/$branch"
+    else
+      git worktree add -b "$branch" "$path" "$base"
+    fi
+    copy_includes "$path"
+  else
+    echo "wt: reusing existing worktree $path"
+  fi
+
+  local existing
+  existing="$(windows_for "$path" | head -1)"
+  if [ -n "$existing" ]; then
+    echo "wt: window already open ($existing)"
+    focus "$existing"
+  else
+    open_window "$path" "$(slug "$branch")" "$agent"
+  fi
+}
+
+cmd_go() {
+  local branch="" agent="" OPTIND=1 opt
+  if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then branch="$1"; shift; fi
+  while getopts "a:" opt; do
+    case "$opt" in a) agent="$OPTARG" ;; *) exit 2 ;; esac
+  done
+  [ -n "$branch" ] || branch="$(pick_branch go)"
+  [ -n "$branch" ] || exit 0
+  local path w
+  path="$(path_for "$branch")"
+  [ -n "$path" ] || die "no worktree for '$branch' (create one with: wt $branch)"
+  w="$(windows_for "$path" | head -1)"
+  if [ -n "$w" ]; then focus "$w"; else open_window "$path" "$(slug "$branch")" "$agent"; fi
+}
+
+cmd_ls() {
+  local path branch mark
+  worktrees | while IFS=$'\t' read -r path branch; do
+    mark=" "
+    [ -n "$(windows_for "$path")" ] && mark="*"
+    printf '%s %-30s %s\n' "$mark" "$branch" "${path/#$HOME/~}"
+  done
+}
+
+cmd_rm() {
+  local branch="" force="" del=0 OPTIND=1 opt
+  if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then branch="$1"; shift; fi
+  while getopts "fd" opt; do
+    case "$opt" in f) force="--force" ;; d) del=1 ;; *) exit 2 ;; esac
+  done
+  [ -n "$branch" ] || branch="$(pick_branch rm)"
+  [ -n "$branch" ] || exit 0
+  local path
+  path="$(path_for "$branch")"
+  [ -n "$path" ] || die "no worktree for '$branch'"
+  if [ -z "$force" ] && [ -n "$(git -C "$path" status --porcelain)" ]; then
+    git -C "$path" status --short >&2
+    die "'$branch' has uncommitted changes; commit them or use -f"
+  fi
+
+  local wins current=""
+  wins="$(windows_for "$path")"
+  [ -n "${TMUX:-}" ] && current="$(tmux display-message -p '#{session_name}:#{window_index}')"
+
+  # Leave the worktree before removing it, in case we're standing in it.
+  cd "$MAIN"
+  git worktree remove $force "$path"
+  echo "wt: removed worktree $path"
+  if [ "$del" = 1 ]; then
+    git branch -d "$branch" || echo "wt: kept branch '$branch' (not fully merged; use git branch -D)" >&2
+  fi
+  rmdir "$WT_ROOT" 2>/dev/null || true
+
+  # Close its windows last, our own window (if any) very last.
+  local w
+  for w in $wins; do [ "$w" = "$current" ] || tmux kill-window -t "$w"; done
+  for w in $wins; do [ "$w" = "$current" ] && tmux kill-window -t "$w"; done
+  return 0
+}
+
+case "${1:-}" in
+  "" | -h | --help | help) usage ;;
+  ls | list) shift; cmd_ls "$@" ;;
+  go) shift; cmd_go "$@" ;;
+  rm | remove) shift; cmd_rm "$@" ;;
+  *) cmd_new "$@" ;;
+esac
