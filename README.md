@@ -12,12 +12,12 @@ private or local layer (below), which this repo knows how to load but never cont
 
 Each machine picks a role once on `install.sh`; templates and package installs key off it.
 
-| Role          | Machines                    | Gets                                              |
-|---------------|-----------------------------|---------------------------------------------------|
-| `workstation` | MacBook                     | everything                                        |
-| `runner`      | 2× i7 NUC                   | tmux, harnesses, worktrees, agent containers      |
-| `gpu`         | Debian tower (3090 Ti/vLLM) | shell, tmux, harnesses optional                   |
-| `nas`         | TrueNAS                     | `$HOME` dotfiles only, never installs packages    |
+| Role          | For                               | Gets                                              |
+|---------------|-----------------------------------|---------------------------------------------------|
+| `workstation` | the machine you sit at            | everything                                        |
+| `runner`      | headless boxes that run agents    | tmux, harnesses, worktrees, agent containers      |
+| `gpu`         | local model serving               | shell, tmux, harnesses optional                   |
+| `nas`         | storage appliances                | `$HOME` dotfiles only, never installs packages    |
 
 ## Usage
 
@@ -68,7 +68,7 @@ Lookup order, first match wins:
    folder called `dot-tools`.
 2. **`~/.config/dot-tools/local/secrets.env`**: `NAME=value` lines, mode 0600, never
    committed, excluded from Time Machine on macOS. Exclude this path from any other
-   backup/sync of home directories (e.g. rsync to the NAS).
+   backup/sync of home directories (e.g. rsync to a NAS).
 
 Neither is required; machines can move to the vault one at a time.
 
