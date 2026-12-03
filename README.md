@@ -41,9 +41,11 @@ Configs managed here load the private then local layer if present (local wins):
 ```
 <layer>/
   tmux/*.conf       sourced at the end of ~/.tmux.conf
+  agents/AGENTS.md  appended to every agent harness's global instructions
+  ssh/*.conf        extra hosts offered by `dev`
 ```
 
-More hooks (zsh, git, ssh, bin, harness configs) are added as those configs land.
+More hooks (zsh, git, ssh config, bin) are added as those configs land.
 The private repo is cloned by chezmoi when `private_repo` is set and gets the same
 secret-scan hook as this repo.
 
@@ -92,10 +94,28 @@ home/
   .chezmoiexternal.toml.tmpl # clones the private layer when configured
   .chezmoidata/packages.yaml # base CLI packages per OS
   run_*                      # package install, private-layer hook, backup exclusion
+  .chezmoiignore             # skips harness configs on nas or where the harness isn't installed
+  .chezmoitemplates/AGENTS.md # shared global agent instructions (+ private/local layers)
   dot_tmux.conf.tmpl         # -> ~/.tmux.conf
-  dot_local/bin/             # -> ~/.local/bin (secret)
+  dot_local/bin/             # -> ~/.local/bin: secret, dev, wt, agent-bell
   dot_config/dot-tools/      # -> ~/.config/dot-tools (local layer skeleton)
+  dot_config/opencode/       # -> ~/.config/opencode: AGENTS.md, permissions, bell plugin
+  dot_pi/agent/              # -> ~/.pi/agent: AGENTS.md, bell extension
+  private_dot_claude/        # -> ~/.claude: CLAUDE.md, settings.json merge (permissions, sandbox, bell hooks)
+  private_dot_codex/         # -> ~/.codex: AGENTS.md
 ```
+
+## Scripts
+
+- `dev`: pick a project, tmux session or ssh host (fzf) and attach. New project
+  sessions get an `agent` window running your harness and a `shell` window.
+- `wt <branch>`: one git worktree + tmux window + agent per parallel task, under
+  `<repo>.wt/<branch>`. Also `wt go`, `wt ls`, `wt rm`.
+- `agent-bell`: called by harness hooks; rings the bell in the agent's tmux pane
+  when it finishes or needs input.
+- `secret`: on-demand secrets (see above).
+
+`dev` and `wt` start `$DOT_TOOLS_AGENT` (default `claude`); override with `-a`.
 
 ## tmux cheatsheet
 
