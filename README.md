@@ -128,8 +128,8 @@ zoxide, autosuggestion and syntax-highlighting add-ons. The first `chezmoi apply
 saves any previous `~/.zshrc` / `~/.zshenv` as `*.pre-dot_tools`; move what you still
 need into `<layer>/zsh/*.zsh`.
 
-- Prompt: `[user@host ]~/path branch+* (venv) ❯`. Host only over ssh, in the role
-  colour; `+` staged, `*` unstaged changes; red `❯` and `✘N` on the right after a
+- Prompt: `[user@host ]~/path branch+* (venv) $`. Host only over ssh, in the role
+  colour; `+` staged, `*` unstaged changes; red `$` and `✘N` on the right after a
   failure; `took 12s` for commands over 3s.
 - `↑`/`↓` search history for what's already typed; `Ctrl-R` fuzzy history (fzf).
 - `Ctrl-T` insert a file path, `Alt-C` cd into a subdirectory, `z foo` / `zi` jump to
