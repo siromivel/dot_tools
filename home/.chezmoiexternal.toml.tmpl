@@ -1,6 +1,6 @@
 {{- /* Private layer: an optional private git repo with the same layout as the
-       local layer (tmux/, zsh/, ...). Only cloned when private_repo is set. */ -}}
-{{- if and (hasKey . "private_repo") .private_repo }}
+       local layer (tmux/, zsh/, ...). Only cloned when private_repo is set to a git URL. */ -}}
+{{- if and (hasKey . "private_repo") (regexMatch "[:/]" (toString .private_repo)) }}
 [".local/share/dot_tools/private"]
     type = "git-repo"
     url = {{ .private_repo | quote }}

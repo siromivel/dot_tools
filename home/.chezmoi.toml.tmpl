@@ -1,7 +1,10 @@
 {{- /* Asked once per machine on `chezmoi init`, then remembered in ~/.config/chezmoi/chezmoi.toml.
-       To change an answer later: `chezmoi edit-config`. */ -}}
+       To change an answer later: `./install.sh --reconfigure` (or `chezmoi edit-config`). */ -}}
 {{- $role := promptChoiceOnce . "role" "Machine role" (list "workstation" "runner" "gpu" "nas") -}}
-{{- $private := promptStringOnce . "private_repo" "Private layer git URL (blank for none)" "" -}}
+{{- $private := promptStringOnce . "private_repo" "Private layer git URL (blank for none)" "" | trim -}}
+{{- if and $private (not (regexMatch "[:/]" $private)) -}}
+{{-   fail (printf "private_repo %q doesn't look like a git URL (e.g. git@host:you/repo.git). Run ./install.sh --reconfigure and leave it blank for none." $private) -}}
+{{- end -}}
 
 # Where this machine's dot_tools checkout lives.
 sourceDir = {{ .chezmoi.workingTree | quote }}

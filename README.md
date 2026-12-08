@@ -22,11 +22,16 @@ Each machine picks a role once on `install.sh`; templates and package installs k
 ## Usage
 
 ```sh
-./install.sh            # first time on a machine (asks for role + optional private repo)
-chezmoi diff            # preview what would change in $HOME
-chezmoi apply           # apply after editing files under home/
-chezmoi edit-config     # change this machine's answers (role, private_repo)
+./install.sh               # first time on a machine (asks for role + optional private repo)
+./install.sh --reconfigure # answer both again (wrong role?), apply, drop files the new role doesn't get
+./install.sh --uninstall   # remove dot_tools' files from $HOME, restoring *.pre-dot_tools backups
+chezmoi diff               # preview what would change in $HOME
+chezmoi apply              # apply after editing files under home/
 ```
+
+`--uninstall` lists what it will remove and asks first. It keeps this checkout, the
+local and private layers (incl. `secrets.env`), installed packages, and the entries
+dot_tools merged into Claude's and opencode's settings files.
 
 ## Layers
 
