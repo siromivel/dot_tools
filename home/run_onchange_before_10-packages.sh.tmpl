@@ -34,13 +34,14 @@ else pm=""
 fi
 
 missing=()
+unavailable=()
 # need <apt pkg> <dnf pkg> <pacman pkg> <command>...: queue the package unless a command exists.
 need() {
   local pkg cmd
   case "$pm" in dnf) pkg=$2 ;; pacman) pkg=$3 ;; *) pkg=$1 ;; esac
   shift 3
   for cmd in "$@"; do command -v "$cmd" >/dev/null && return 0; done
-  missing+=("$pkg")
+  if [ "$pkg" = "-" ]; then unavailable+=("$1"); else missing+=("$pkg"); fi
 }
 {{ range .packages.linux.common -}}
 {{ if kindIs "string" . -}}
@@ -66,6 +67,42 @@ else
     *) echo "[packages] no supported package manager; install manually: ${missing[*]}" >&2 ;;
   esac
 fi
+if [ ${#unavailable[@]} -gt 0 ]; then
+  echo "[packages] no $pm package for: ${unavailable[*]} (install another way if needed)" >&2
+fi
+
+# install_binary <command> <version> <url> <sha256 amd64> <sha256 arm64>
+# Puts a pinned, checksum-verified release binary in ~/.local/bin, unless the command
+# already comes from elsewhere or ours is already this version. {version} and {arch}
+# in the url are filled in.
+install_binary() {
+  local name=$1 version=$2 url=$3 arch sum have tmp
+  local dest="$HOME/.local/bin/$name"
+  have="$(command -v "$name" || true)"
+  if [ -n "$have" ] && [ "$have" != "$dest" ]; then return 0; fi
+  if [ -x "$dest" ] && "$dest" --version 2>/dev/null | grep -qF "$version"; then return 0; fi
+  case "$(uname -m)" in
+    x86_64) arch=amd64 sum=$4 ;;
+    aarch64 | arm64) arch=arm64 sum=$5 ;;
+    *) echo "[packages] $name: no release binary for $(uname -m)" >&2; return 0 ;;
+  esac
+  url=${url//\{version\}/$version}
+  url=${url//\{arch\}/$arch}
+  echo "[packages] installing $name $version to ~/.local/bin"
+  tmp="$(mktemp)"
+  if ! curl -fsSL -o "$tmp" "$url"; then
+    echo "[packages] $name: download failed: $url" >&2; rm -f "$tmp"; return 0
+  fi
+  if [ "$(sha256sum "$tmp" | cut -d' ' -f1)" != "$sum" ]; then
+    echo "[packages] $name: checksum mismatch, not installing" >&2; rm -f "$tmp"; return 0
+  fi
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$tmp" "$dest"
+  rm -f "$tmp"
+}
+{{ range $name, $b := .packages.linux.binaries -}}
+install_binary {{ $name | quote }} {{ $b.version | quote }} {{ $b.url | quote }} {{ $b.sha256.amd64 | quote }} {{ $b.sha256.arm64 | quote }}
+{{ end -}}
 
 # Debian/Ubuntu install fd as `fdfind`; agents and scripts expect `fd`.
 if ! command -v fd >/dev/null && command -v fdfind >/dev/null; then

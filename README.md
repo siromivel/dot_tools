@@ -139,8 +139,10 @@ need into `<layer>/zsh/*.zsh`.
   inherit shell aliases. `Ctrl-X Ctrl-E` edits the command line in `$EDITOR`.
 
 Agents get `rg`, `fd`, `ast-grep`, `jq`, `yq`, `gh` and `tea` (listed in their
-AGENTS.md on machines that have them). Linux runners don't install yq, ast-grep or
-tea yet.
+AGENTS.md on machines that have them). On Linux, `tea` is a pinned, checksum-verified
+release binary in `~/.local/bin`; yq and ast-grep come from pacman but aren't installed
+on apt/dnf machines yet. History from Manjaro's `~/.zhistory` is merged into
+`~/.zsh_history` on the first apply.
 
 **Terminal:** Ghostty on the workstation (`dot_config/ghostty/config.ghostty`). Its
 ssh integration installs Ghostty's terminfo on remote hosts on first connect, so

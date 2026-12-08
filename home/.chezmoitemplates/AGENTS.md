@@ -9,7 +9,7 @@
 - Parallel agents each work in their own git worktree, created with `wt` as sibling directories named `<repo>.wt/<branch>`. Stay inside your own worktree and branch. Don't modify the main checkout or other worktrees unless asked.
 {{- /* List only the tools this machine actually has (checked on `chezmoi apply`). */}}
 {{- $has := dict }}
-{{- range list "rg" "fd" "ast-grep" "jq" "yq" "gh" "tea" }}{{ if lookPath . }}{{ $_ := set $has . true }}{{ end }}{{ end }}
+{{- range list "rg" "fd" "ast-grep" "jq" "yq" "gh" "tea" }}{{ if or (lookPath .) (stat (joinPath $.chezmoi.homeDir ".local/bin" .)) }}{{ $_ := set $has . true }}{{ end }}{{ end }}
 {{- if $has }}
 
 ## Command-line tools

@@ -31,7 +31,8 @@ packages:
   linux:
     # A plain name: same package and command name on apt, dnf and pacman.
     # A map: `name`, plus `cmd` (commands to look for, space-separated; default: name)
-    # and `apt` / `dnf` / `pacman` (that manager's package name, when it differs).
+    # and `apt` / `dnf` / `pacman` (that manager's package name when it differs,
+    # or "-" when that manager has no suitable package).
     common:
       - tmux
       - fzf
@@ -41,8 +42,20 @@ packages:
       - vim
       - gitleaks   # Debian 13: 8.16 (hook handles the older CLI)
       # Agent-friendly CLI tools, also named in the agents' AGENTS.md.
-      # TODO: yq (apt's is a different tool), ast-grep and tea aren't in apt.
+      # TODO: yq and ast-grep for apt/dnf (apt's `yq` is a different tool).
       - {name: ripgrep, cmd: rg}
       - {name: fd, cmd: fd fdfind, apt: fd-find, dnf: fd-find}
       - jq
+      - {name: yq, apt: "-", dnf: "-", pacman: go-yq}   # mikefarah/yq, as on macOS
+      - {name: ast-grep, apt: "-", dnf: "-"}
       - {name: gh, pacman: github-cli}
+    # Static release binaries for tools no package manager carries, installed to
+    # ~/.local/bin and checked against the pinned SHA-256. To upgrade, bump `version`
+    # and copy the new sums from the release's .sha256 files.
+    binaries:
+      tea:   # Gitea CLI
+        version: 0.16.0
+        url: https://dl.gitea.com/tea/{version}/tea-{version}-linux-{arch}
+        sha256:
+          amd64: 9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636
+          arm64: 0e14a036322eeb1fc55e266acafeb8490e523ed99f9232034ae74861e2339879
