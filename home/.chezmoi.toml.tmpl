@@ -3,7 +3,7 @@
 {{- /* chezmoi adds the "?" and picks a choice as soon as the typed letters are unique. */ -}}
 {{- $role := promptChoiceOnce . "role" "Machine role. Press its first letter to pick it (no Enter needed):\n  w  workstation  the machine you sit at: everything\n  r  runner       headless box that runs agents\n  g  gpu          local model serving\n  n  nas          storage appliance: dotfiles only, no packages\nWhich role" (list "workstation" "runner" "gpu" "nas") -}}
 {{- /* chezmoi doesn't echo the chosen role, so the next question starts with it. */ -}}
-{{- $private := promptStringOnce . "private_repo" (printf "→ %s\n\nPrivate layer: git URL of your own private dot_tools repo, if you have one.\nLeave empty and press Enter for none. URL" $role) "" | trim -}}
+{{- $private := promptStringOnce . "private_repo" (printf "→ %s\n\nOptional: a private git repo of your own personal additions (ssh hosts,\nshell snippets, agent notes) to share across your machines. Add or change it\nlater with ./install.sh --reconfigure.\nIts git URL, or press Enter to skip" $role) "" | trim -}}
 {{- if and $private (not (regexMatch "[:/]" $private)) -}}
 {{-   fail (printf "private_repo %q doesn't look like a git URL (e.g. git@host:you/repo.git). Run ./install.sh --reconfigure and leave it blank for none." $private) -}}
 {{- end -}}

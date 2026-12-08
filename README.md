@@ -53,7 +53,8 @@ Configs managed here load the private then local layer if present (local wins):
 
 More hooks (git, ssh config, bin) are added as those configs land.
 The private repo is cloned by chezmoi when `private_repo` is set and gets the same
-secret-scan hook as this repo.
+secret-scan hook as this repo. Add, change or drop it any time with
+`./install.sh --reconfigure` (dropping it stops updates but leaves the clone in place).
 
 ## Secrets
 
