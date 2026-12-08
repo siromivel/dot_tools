@@ -1,0 +1,10 @@
+# ~/.zshenv: managed by chezmoi (dot_tools/home/dot_zshenv.tmpl)
+# Read by every zsh, including agents' non-interactive ones: keep it tiny and silent.
+# Interactive setup lives in ~/.zshrc.
+{{- if eq .chezmoi.os "darwin" }}
+
+# Terminal.app: one shared history instead of per-tab copies in ~/.zsh_sessions.
+export SHELL_SESSIONS_DISABLE=1
+{{- end }}
+
+[[ -r ~/.cargo/env ]] && . ~/.cargo/env

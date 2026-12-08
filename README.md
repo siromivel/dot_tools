@@ -41,11 +41,12 @@ Configs managed here load the private then local layer if present (local wins):
 ```
 <layer>/
   tmux/*.conf       sourced at the end of ~/.tmux.conf
+  zsh/*.zsh         sourced near the end of ~/.zshrc (toolchains like conda/nvm, aliases)
   agents/AGENTS.md  appended to every agent harness's global instructions
   ssh/*.conf        extra hosts offered by `dev`
 ```
 
-More hooks (zsh, git, ssh config, bin) are added as those configs land.
+More hooks (git, ssh config, bin) are added as those configs land.
 The private repo is cloned by chezmoi when `private_repo` is set and gets the same
 secret-scan hook as this repo.
 
@@ -92,11 +93,13 @@ install.sh                   # bootstrap (installs chezmoi without root if neede
 home/
   .chezmoi.toml.tmpl         # per-machine prompts: role, private_repo
   .chezmoiexternal.toml.tmpl # clones the private layer when configured
-  .chezmoidata/packages.yaml # base CLI packages per OS
-  run_*                      # package install, private-layer hook, backup exclusion
+  .chezmoidata/packages.yaml # CLI packages per OS (+ workstation-only extras)
+  run_*                      # package install, zsh dotfile backup, private-layer hook, backup exclusion
   .chezmoiignore             # skips harness configs on nas or where the harness isn't installed
   .chezmoitemplates/AGENTS.md # shared global agent instructions (+ private/local layers)
   dot_tmux.conf.tmpl         # -> ~/.tmux.conf
+  dot_zshrc.tmpl, dot_zshenv.tmpl # -> ~/.zshrc, ~/.zshenv
+  dot_config/ghostty/        # -> ~/.config/ghostty (workstation only)
   dot_local/bin/             # -> ~/.local/bin: secret, dev, wt, agent-bell
   dot_config/literal_dot_tools/ # -> ~/.config/dot_tools (local layer skeleton)
   dot_config/opencode/       # -> ~/.config/opencode: AGENTS.md, permissions, bell plugin
@@ -116,6 +119,32 @@ home/
 - `secret`: on-demand secrets (see above).
 
 `dev` and `wt` start `$DOT_TOOLS_AGENT` (default `claude`); override with `-a`.
+
+## Shell
+
+Plain zsh, no framework. Every role gets a large shared history, full tab completion
+(menu, case-insensitive), colours and the prompt; `workstation` also gets the fzf,
+zoxide, autosuggestion and syntax-highlighting add-ons. The first `chezmoi apply`
+saves any previous `~/.zshrc` / `~/.zshenv` as `*.pre-dot_tools`; move what you still
+need into `<layer>/zsh/*.zsh`.
+
+- Prompt: `[user@host ]~/path branch+* (venv) ❯`. Host only over ssh, in the role
+  colour; `+` staged, `*` unstaged changes; red `❯` and `✘N` on the right after a
+  failure; `took 12s` for commands over 3s.
+- `↑`/`↓` search history for what's already typed; `Ctrl-R` fuzzy history (fzf).
+- `Ctrl-T` insert a file path, `Alt-C` cd into a subdirectory, `z foo` / `zi` jump to
+  frequent directories.
+- Type a directory to cd into it; `d` lists recent ones, `1`..`9` go back to one.
+- `ll`, `la`, `lt` (tree) use eza when present. `ls`/`cat` stay untouched because agents
+  inherit shell aliases. `Ctrl-X Ctrl-E` edits the command line in `$EDITOR`.
+
+Agents get `rg`, `fd`, `ast-grep`, `jq`, `yq`, `gh` and `tea` (listed in their
+AGENTS.md on machines that have them). Linux runners don't install yq, ast-grep or
+tea yet.
+
+**Terminal:** Ghostty on the workstation (`dot_config/ghostty/config.ghostty`). Its
+ssh integration installs Ghostty's terminfo on remote hosts on first connect, so
+colours and keys work there too.
 
 ## tmux cheatsheet
 

@@ -1,0 +1,205 @@
+# ~/.zshrc: managed by chezmoi (dot_tools/home/dot_zshrc.tmpl)
+# Edit the source, then `chezmoi apply`. Machine-specific additions go in the
+# private/local layers (README "Layers"): <layer>/zsh/*.zsh, sourced near the end.
+#
+# Every role gets history, completion, key bindings, colours and the prompt.
+# role=workstation adds fzf, zoxide, autosuggestions and syntax highlighting.
+
+# --- PATH --------------------------------------------------------------------
+typeset -U path fpath   # drop duplicate entries
+{{- if eq .chezmoi.os "darwin" }}
+if [[ -d /opt/homebrew ]]; then
+  path=(/opt/homebrew/bin /opt/homebrew/sbin $path)
+  fpath=(/opt/homebrew/share/zsh/site-functions $fpath)   # completions for brew tools
+fi
+{{- end }}
+path=(~/.local/bin $path)
+[[ -d ${GOPATH:-$HOME/go}/bin ]] && path+=(${GOPATH:-$HOME/go}/bin)
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+
+export EDITOR=${EDITOR:-vim} VISUAL=${VISUAL:-vim}
+export PAGER=${PAGER:-less} LESS=${LESS:--FRi}
+
+# --- History -----------------------------------------------------------------
+# macOS's /etc/zshrc keeps only 1000 lines; keep far more, shared live across shells.
+HISTFILE=${ZDOTDIR:-$HOME}/.zsh_history
+HISTSIZE=100000
+SAVEHIST=100000
+setopt extended_history       # save timestamps and durations
+setopt share_history          # every shell sees every other shell's commands
+setopt hist_ignore_dups       # don't record a command twice in a row
+setopt hist_ignore_space      # a leading space keeps a command out of history
+setopt hist_expire_dups_first
+setopt hist_reduce_blanks
+setopt hist_verify            # !! and friends expand for review instead of running
+
+# --- Shell behaviour ---------------------------------------------------------
+setopt auto_cd                # type a directory name to cd into it
+setopt auto_pushd pushd_ignore_dups pushd_silent pushd_minus   # `cd -<Tab>`, `d`
+setopt interactive_comments   # allow # comments at the prompt
+setopt long_list_jobs no_beep
+unsetopt flow_control         # free Ctrl-S / Ctrl-Q
+
+alias ...='cd ../..' ....='cd ../../..'
+alias -- -='cd -'
+alias d='dirs -v'   # then `1`..`9` to jump back to that entry
+for _i in {1..9}; do alias $_i="cd -$_i"; done; unset _i
+
+# --- Colours -----------------------------------------------------------------
+export CLICOLOR=1   # BSD ls
+export LSCOLORS=Exfxcxdxbxegedabagacad
+export LS_COLORS='di=1;34:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46:tw=30;42:ow=30;43'
+{{- if ne .chezmoi.os "darwin" }}
+alias ls='ls --color=auto'
+{{- end }}
+alias grep='grep --color=auto'
+# `ls` and `cat` stay the real thing: agents inherit these aliases (Claude Code
+# snapshots them), and eza's flags differ from ls's (`ls -lt` breaks under eza).
+if (( $+commands[eza] )); then
+  alias ll='eza -l --group-directories-first --git'
+  alias la='eza -la --group-directories-first --git'
+  alias lt='eza --tree --level=2 --group-directories-first'
+else
+  alias ll='ls -lh' la='ls -lAh'
+fi
+if (( $+commands[bat] )); then
+  export MANPAGER="sh -c 'col -bx | bat -l man -p'" MANROFFOPT=-c   # coloured man pages
+fi
+
+# --- Completion --------------------------------------------------------------
+zmodload zsh/complist
+autoload -Uz compinit
+_zcache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+[[ -d $_zcache ]] || mkdir -p $_zcache
+# Rebuild and security-check the completion dump at most once a day; reuse it otherwise.
+_zdump=($_zcache/zcompdump(N.mh-24))
+if (( $#_zdump )); then compinit -C -d $_zcache/zcompdump; else compinit -d $_zcache/zcompdump; fi
+unset _zdump
+
+zstyle ':completion:*' menu select                       # arrow through matches
+zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]-_}={[:upper:][:lower:]_-}' 'r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+zstyle ':completion:*:warnings' format '%F{red}-- no matches --%f'
+zstyle ':completion:*' squeeze-slashes true
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path $_zcache/zcompcache
+unset _zcache
+setopt complete_in_word always_to_end
+
+# --- Keys --------------------------------------------------------------------
+bindkey -e                    # emacs keys (zsh picks vi keys when EDITOR is vim)
+WORDCHARS=${WORDCHARS//\/}    # Ctrl-W / Alt-Backspace stop at path separators
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search \
+  edit-command-line bracketed-paste-url-magic
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+zle -N edit-command-line
+zle -N bracketed-paste bracketed-paste-url-magic   # quote pasted URLs
+# Up/Down search history for lines starting with what's typed so far.
+bindkey '^[[A' up-line-or-beginning-search   '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search '^[OB' down-line-or-beginning-search
+bindkey '^[[H' beginning-of-line '^[OH' beginning-of-line   # Home
+bindkey '^[[F' end-of-line       '^[OF' end-of-line         # End
+bindkey '^[[3~' delete-char                                 # Delete
+bindkey '^[[1;5C' forward-word '^[[1;5D' backward-word      # Ctrl-Right/Left
+bindkey '^[[1;3C' forward-word '^[[1;3D' backward-word      # Alt-Right/Left
+bindkey '^[[Z' reverse-menu-complete                        # Shift-Tab
+bindkey '^X^E' edit-command-line                            # edit in $EDITOR
+
+# --- Prompt ------------------------------------------------------------------
+#   [user@host ]~/path branch+* (venv) ❯                    took 12s  ✘1  1&
+# user@host only over ssh, in the machine's role colour (same as its tmux bar).
+# Branch marks: + staged, * unstaged (untracked files aren't checked: slow in big repos).
+# The arrow turns red when the last command failed.
+autoload -Uz vcs_info add-zsh-hook
+zmodload zsh/datetime
+setopt prompt_subst transient_rprompt
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' check-for-changes true
+zstyle ':vcs_info:git:*' stagedstr '%F{green}+'
+zstyle ':vcs_info:git:*' unstagedstr '%F{red}*'
+zstyle ':vcs_info:git:*' formats ' %F{magenta}%b%c%u%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{magenta}%b%f %F{yellow}%a%c%u%f'
+
+export VIRTUAL_ENV_DISABLE_PROMPT=1 CONDA_CHANGEPS1=false   # the prompt shows them instead
+{{- $accent := dict "workstation" "75" "runner" "114" "gpu" "179" "nas" "175" }}
+_prompt_host=
+[[ -n $SSH_CONNECTION ]] && _prompt_host='%F{ {{- index $accent .role -}} }%n@%m%f '
+
+_prompt_preexec() { _prompt_start=$EPOCHREALTIME }
+_prompt_precmd() {
+  vcs_info
+  # Python env: uv/venv (named after the project when the dir is .venv), or conda.
+  local env=
+  if [[ -n $VIRTUAL_ENV ]]; then
+    env=${VIRTUAL_ENV:t}
+    [[ $env == (.venv|venv|.env|env) ]] && env=${VIRTUAL_ENV:h:t}
+  elif [[ -n $CONDA_DEFAULT_ENV && $CONDA_DEFAULT_ENV != base ]]; then
+    env=$CONDA_DEFAULT_ENV
+  fi
+  _prompt_env=${env:+" %F{yellow}($env)%f"}
+  # Duration of the last command, if it took 3s or more.
+  _prompt_took=
+  if [[ -n $_prompt_start ]]; then
+    local -i t=$(( EPOCHREALTIME - _prompt_start ))
+    if (( t >= 3600 )); then _prompt_took="took $((t / 3600))h$((t % 3600 / 60))m "
+    elif (( t >= 60 )); then _prompt_took="took $((t / 60))m$((t % 60))s "
+    elif (( t >= 3 )); then _prompt_took="took ${t}s "
+    fi
+    unset _prompt_start
+  fi
+}
+add-zsh-hook preexec _prompt_preexec
+add-zsh-hook precmd _prompt_precmd
+
+PROMPT='${_prompt_host}%B%F{blue}%(5~|…/%4~|%~)%f%b${vcs_info_msg_0_}${_prompt_env} %(?.%F{green}.%F{red})%(!.#.❯)%f '
+RPROMPT='%F{yellow}${_prompt_took}%f%(?..%F{red}✘%? %f)%(1j.%F{cyan}%j&%f.)'
+{{- if eq .role "workstation" }}
+
+# --- Workstation extras --------------------------------------------------------
+# Line-editor add-ons load only with a terminal (agents run `zsh -i -c` without one).
+# fzf: Ctrl-R fuzzy history, Ctrl-T insert a file path, Alt-C cd into a subdirectory.
+if [[ -o zle && -t 0 ]] && (( $+commands[fzf] )); then
+  if (( $+commands[fd] )); then
+    export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+    export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
+    export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+  fi
+  (( $+commands[bat] )) &&
+    export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:200 {}'"
+  if _fzf_init=$(fzf --zsh 2>/dev/null); then
+    eval "$_fzf_init"
+  else   # fzf older than 0.48 (e.g. Debian 12)
+    for _f in /usr/share/doc/fzf/examples/{key-bindings,completion}.zsh(N); do source $_f; done
+  fi
+  unset _fzf_init _f
+fi
+
+# zoxide: `z foo` jumps to the most used directory matching foo, `zi` picks with fzf.
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# Autosuggestions: grey completion from history; Right arrow or End accepts it.
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=40
+[[ -o zle && -t 0 ]] && for _f in {/opt/homebrew,/usr}/share/zsh-autosuggestions/zsh-autosuggestions.zsh(N); do
+  source $_f; break
+done
+unset _f
+{{- end }}
+
+# --- Private and machine-local layers (local wins) -----------------------------
+for _f in ~/.local/share/dot_tools/private/zsh/*.zsh(N) ~/.config/dot_tools/local/zsh/*.zsh(N); do
+  source $_f
+done
+unset _f
+{{- if eq .role "workstation" }}
+
+# Syntax highlighting must load last so it sees every widget defined above.
+[[ -o zle && -t 0 ]] && for _f in {/opt/homebrew,/usr}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh(N); do
+  source $_f; break
+done
+unset _f
+{{- end }}

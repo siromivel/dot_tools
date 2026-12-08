@@ -17,3 +17,7 @@
 {{- if not (lookPath "codex") }}
 .codex
 {{- end }}
+{{- /* Terminal app config: only on the machine you sit at. */ -}}
+{{ if ne .role "workstation" }}
+.config/ghostty
+{{ end }}
