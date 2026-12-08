@@ -12,32 +12,64 @@ if ! command -v brew >/dev/null; then
   echo "[packages] Homebrew not found; install it from https://brew.sh first" >&2
   exit 1
 fi
-brew bundle --no-upgrade --file=/dev/stdin <<'EOF'
+brew bundle --no-upgrade --file=/dev/stdin <<'BREWFILE'
 {{ range .packages.darwin.brews -}}
 brew {{ . | quote }}
 {{ end -}}
-EOF
+{{ if eq .role "workstation" -}}
+{{ range .packages.darwin.workstation.brews -}}
+brew {{ . | quote }}
+{{ end -}}
+{{ range .packages.darwin.workstation.casks -}}
+cask {{ . | quote }}
+{{ end -}}
+{{ end -}}
+BREWFILE
 
 {{ else if eq .chezmoi.os "linux" -}}
-pkgs=({{ range .packages.linux.common }}{{ . | quote }} {{ end }})
+if command -v apt-get >/dev/null; then pm=apt
+elif command -v dnf >/dev/null; then pm=dnf
+elif command -v pacman >/dev/null; then pm=pacman
+else pm=""
+fi
+
 missing=()
-for p in "${pkgs[@]}"; do command -v "$p" >/dev/null || missing+=("$p"); done
+# need <apt pkg> <dnf pkg> <pacman pkg> <command>...: queue the package unless a command exists.
+need() {
+  local pkg cmd
+  case "$pm" in dnf) pkg=$2 ;; pacman) pkg=$3 ;; *) pkg=$1 ;; esac
+  shift 3
+  for cmd in "$@"; do command -v "$cmd" >/dev/null && return 0; done
+  missing+=("$pkg")
+}
+{{ range .packages.linux.common -}}
+{{ if kindIs "string" . -}}
+need {{ . | quote }} {{ . | quote }} {{ . | quote }} {{ . | quote }}
+{{ else -}}
+{{ $n := .name -}}
+need {{ get . "apt" | default $n | quote }} {{ get . "dnf" | default $n | quote }} {{ get . "pacman" | default $n | quote }} {{ get . "cmd" | default $n }}
+{{ end -}}
+{{ end -}}
 # Debian/Ubuntu may answer `vim` with vim.tiny (no syntax highlighting, etc.); want the full one.
 if command -v vim >/dev/null && readlink -f "$(command -v vim)" | grep -q 'vim\.tiny$'; then
   missing+=("vim")
 fi
+
 if [ ${#missing[@]} -eq 0 ]; then
   echo "[packages] all present"
-  exit 0
-fi
-echo "[packages] installing: ${missing[*]}"
-if command -v apt-get >/dev/null; then
-  sudo apt-get update -qq && sudo apt-get install -y "${missing[@]}"
-elif command -v dnf >/dev/null; then
-  sudo dnf install -y "${missing[@]}"
-elif command -v pacman >/dev/null; then
-  sudo pacman -S --needed --noconfirm "${missing[@]}"
 else
-  echo "[packages] no supported package manager; install manually: ${missing[*]}" >&2
+  echo "[packages] installing: ${missing[*]}"
+  case "$pm" in
+    apt) sudo apt-get update -qq && sudo apt-get install -y "${missing[@]}" ;;
+    dnf) sudo dnf install -y "${missing[@]}" ;;
+    pacman) sudo pacman -S --needed --noconfirm "${missing[@]}" ;;
+    *) echo "[packages] no supported package manager; install manually: ${missing[*]}" >&2 ;;
+  esac
+fi
+
+# Debian/Ubuntu install fd as `fdfind`; agents and scripts expect `fd`.
+if ! command -v fd >/dev/null && command -v fdfind >/dev/null; then
+  mkdir -p "$HOME/.local/bin"
+  ln -s "$(command -v fdfind)" "$HOME/.local/bin/fd"
 fi
 {{ end -}}

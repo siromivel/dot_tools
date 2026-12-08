@@ -7,11 +7,31 @@ packages:
       - tmux
       - fzf
       - zoxide
-      - gh
       - gitleaks   # pre-commit secret scan (dot_tools + private layer)
+      # Agent-friendly CLI tools, also named in the agents' AGENTS.md.
+      - ripgrep
+      - fd
+      - ast-grep
+      - jq
+      - yq         # mikefarah/yq (Go, jq-style syntax)
+      - gh         # GitHub
+      - tea        # Gitea
       # vim: macOS ships /usr/bin/vim already; add "vim" here for a newer Homebrew build.
+    # role=workstation only: tools for the human at the keyboard.
+    workstation:
+      brews:
+        - eza
+        - bat
+        - lazygit
+        - btop
+        - zsh-autosuggestions
+        - zsh-syntax-highlighting
+      casks:
+        - ghostty
   linux:
-    # Names valid for apt / dnf / pacman alike.
+    # A plain name: same package and command name on apt, dnf and pacman.
+    # A map: `name`, plus `cmd` (commands to look for, space-separated; default: name)
+    # and `apt` / `dnf` / `pacman` (that manager's package name, when it differs).
     common:
       - tmux
       - fzf
@@ -20,3 +40,9 @@ packages:
       - curl
       - vim
       - gitleaks   # Debian 13: 8.16 (hook handles the older CLI)
+      # Agent-friendly CLI tools, also named in the agents' AGENTS.md.
+      # TODO: yq (apt's is a different tool), ast-grep and tea aren't in apt.
+      - {name: ripgrep, cmd: rg}
+      - {name: fd, cmd: fd fdfind, apt: fd-find, dnf: fd-find}
+      - jq
+      - {name: gh, pacman: github-cli}
