@@ -1,4 +1,4 @@
-{{- if and (hasKey . "private_repo") .private_repo -}}
+{{- if and (hasKey . "private_repo") (regexMatch "[:/]" (toString .private_repo)) -}}
 #!/bin/sh
 # Gives the private layer repo the same secret-scanning pre-commit hook as dot_tools.
 # private_repo: {{ .private_repo }}
