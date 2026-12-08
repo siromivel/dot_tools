@@ -57,7 +57,15 @@ install() {
   ensure_chezmoi
   # --source points chezmoi at this checkout; the generated config remembers it,
   # so later `chezmoi apply` / `chezmoi diff` work without flags.
-  exec chezmoi init --source "$repo" --apply "$@"
+  chezmoi init --source "$repo" --apply "$@"
+  apply_again
+}
+
+# chezmoi applies targets in name order, so ~/.claude, ~/.codex and ~/.config/opencode
+# are written before the private layer (~/.local/share/dot_tools/private) is cloned or
+# pulled. A second pass gives them its agents/AGENTS.md.
+apply_again() {
+  if [ -d "$HOME/.local/share/dot_tools/private" ]; then chezmoi apply; fi
 }
 
 reconfigure() {
@@ -67,6 +75,7 @@ reconfigure() {
   trap 'rm -f "$before" "$after"' EXIT
   owned_files | sort >"$before"
   chezmoi init --source "$repo" --prompt --apply "$@"
+  apply_again
   owned_files | sort >"$after"
   comm -23 "$before" "$after" | remove_files
 }

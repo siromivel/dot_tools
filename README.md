@@ -55,6 +55,9 @@ More hooks (git, ssh config, bin) are added as those configs land.
 The private repo is cloned by chezmoi when `private_repo` is set and gets the same
 secret-scan hook as this repo. Add, change or drop it any time with
 `./install.sh --reconfigure` (dropping it stops updates but leaves the clone in place).
+chezmoi pulls it about weekly; to pick up a push now, run
+`chezmoi apply --refresh-externals && chezmoi apply` (the second apply is needed because
+agent configs like `~/.claude` are written before the private layer is pulled).
 
 ## Secrets
 
