@@ -159,6 +159,14 @@ RPROMPT='%F{yellow}${_prompt_took}%f%(?..%F{red}✘%? %f)%(1j.%F{cyan}%j&%f.)'
 {{- if eq .role "workstation" }}
 
 # --- Workstation extras --------------------------------------------------------
+# Ghostty injects its shell integration (incl. the ssh wrapper that installs its
+# terminfo on remote hosts) only into the shell it starts. Load it into later shells
+# too, e.g. after `exec zsh`, or a remote host gets TERM=xterm-ghostty it doesn't know.
+# Not inside tmux: TERM is tmux's own there and needs no wrapper. Loading twice is a no-op.
+if [[ $TERM == xterm-ghostty && -r $GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration ]]; then
+  source $GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration
+fi
+
 # Line-editor add-ons load only with a terminal (agents run `zsh -i -c` without one).
 # fzf: Ctrl-R fuzzy history, Ctrl-T insert a file path, Alt-C cd into a subdirectory.
 if [[ -o zle && -t 0 ]] && (( $+commands[fzf] )); then
